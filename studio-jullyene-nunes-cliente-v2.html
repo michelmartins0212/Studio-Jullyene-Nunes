@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stúdio jullyene Nunes — Agendar Horário</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body class="bg-rose-50/60 text-slate-900 pb-24 sm:pb-14">
+  <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-rose-100">
+    <div class="max-w-xl mx-auto px-4 h-16 flex items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-rose-600 text-white font-extrabold flex items-center justify-center shrink-0">JN</div>
+        <div class="truncate">
+          <h1 class="font-bold text-base leading-tight truncate">Stúdio jullyene Nunes</h1>
+          <p id="studio-wa-label" class="text-[11px] text-slate-500 truncate">Agendamento Online • +55 (12) 99606-0220</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onclick="openBookingSheet()"
+        class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 active:scale-95 transition shrink-0"
+      >
+        Abrir
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto px-4 pt-5 space-y-5">
+    <div id="status-banner" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium border"></div>
+
+    <!-- Cartao inicial mobile com acesso rapido -->
+    <section id="welcome-card" class="bg-white rounded-2xl p-5 border border-rose-100 space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <span class="inline-block text-[11px] font-semibold uppercase tracking-wide text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full">App de agendamento</span>
+          <h2 class="text-lg font-bold mt-1.5">Stúdio jullyene Nunes</h2>
+          <p class="text-xs text-slate-500">Escolha o serviço, veja os horários livres e reserve em segundos.</p>
+        </div>
+      </div>
+      <div class="flex gap-2.5 pt-1">
+        <button
+          type="button"
+          onclick="openBookingSheet()"
+          class="flex-1 py-3 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 active:scale-[0.99] transition"
+        >
+          Abrir agenda
+        </button>
+        <a
+          id="wa-direct-link"
+          href="https://wa.me/5512996060220"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-4 py-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm font-semibold hover:bg-emerald-100 transition"
+        >
+          WhatsApp
+        </a>
+      </div>
+    </section>
+
+    <form id="booking-form" onsubmit="submitBooking(event)" class="bg-white rounded-2xl p-5 border border-rose-100 space-y-4 scroll-mt-20">
+      <div>
+        <h2 class="text-lg font-bold">Reserve seu horário</h2>
+        <p class="text-xs text-slate-500">Os horários ocupados já são bloqueados automaticamente.</p>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="service-select" class="block text-xs font-semibold text-slate-600">1. Serviço</label>
+        <select id="service-select" onchange="renderSlots()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium">
+          <option value="">Carregando serviços...</option>
+        </select>
+        <p id="service-summary" class="text-xs text-rose-600 font-medium"></p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1.5">
+          <label for="date-input" class="block text-xs font-semibold text-slate-600">2. Data</label>
+          <input id="date-input" type="date" required onchange="loadDayAndSlots()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+        </div>
+        <div class="space-y-1.5">
+          <span class="block text-xs font-semibold text-slate-600">3. Horário disponível</span>
+          <div id="slots-grid" class="grid grid-cols-3 gap-1.5 max-h-36 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input id="client-name" required placeholder="Seu nome completo" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+        <input id="client-phone" required placeholder="Seu WhatsApp (com DDD)" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+      </div>
+
+      <textarea id="client-notes" rows="2" placeholder="Formato, cor, alergia ou observação (opcional)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm"></textarea>
+
+      <button id="submit-btn" type="submit" class="w-full py-3 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 transition">
+        Confirmar agendamento
+      </button>
+    </form>
+
+    <div id="confirmation-card" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-sm text-emerald-900 space-y-1"></div>
+  </main>
+
+  <!-- Barra fixa inferior apenas no celular -->
+  <div class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-rose-100 px-4 py-2.5">
+    <button
+      type="button"
+      onclick="openBookingSheet()"
+      class="w-full py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold shadow-sm active:scale-[0.99] transition"
+    >
+      Abrir agendamento
+    </button>
+  </div>
+
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 hidden px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg z-50"></div>
+
+  <script>
+    const SUPABASE_URL = "https://kmflbnzqpnccxcrqbntv.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_prtGEqDUrnBD5_Bm1epkzQ_fa-DTx1G";
+
+    const DEFAULT_SERVICES = [
+      { id: "s1", name: "Esmaltação em gel", duration: 60, buffer: 15, price: 85, active: true },
+      { id: "s2", name: "Alongamento na fibra", duration: 120, buffer: 15, price: 160, active: true },
+      { id: "s3", name: "Manutenção de alongamento", duration: 90, buffer: 15, price: 115, active: true },
+      { id: "s4", name: "Spa dos pés + cuticulagem", duration: 75, buffer: 15, price: 95, active: true }
+    ];
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let services = [];
+    let busyBookings = [];
+    let selectedSlot = "";
+
+    function openBookingSheet() {
+      const form = document.getElementById("booking-form");
+      form.classList.remove("hidden");
+      form.scrollIntoView({ behavior: "smooth", block: "start" });
+      const firstInput = document.getElementById("service-select");
+      if (firstInput) firstInput.focus({ preventScroll: true });
+    }
+
+    function showBanner(msg, type = "info") {
+      const el = document.getElementById("status-banner");
+      el.classList.remove("hidden", "bg-amber-50", "border-amber-200", "text-amber-800", "bg-emerald-50", "border-emerald-200", "text-emerald-800", "bg-rose-50", "border-rose-200", "text-rose-800");
+      if (type === "warn") el.classList.add("bg-amber-50", "border-amber-200", "text-amber-800");
+      else if (type === "error") el.classList.add("bg-rose-50", "border-rose-200", "text-rose-800");
+      else el.classList.add("bg-emerald-50", "border-emerald-200", "text-emerald-800");
+      el.textContent = msg;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function fmtMoney(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+    function toMin(hhmm) { const [h, m] = String(hhmm).split(":").map(Number); return h * 60 + m; }
+    function fromMin(min) { return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`; }
+    function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+    function populateServicesDropdown() {
+      const selectEl = document.getElementById("service-select");
+      selectEl.innerHTML = services
+        .map(s => `<option value="${esc(s.id)}">${esc(s.name)} — ${fmtMoney(s.price)}</option>`)
+        .join("");
+    }
+
+    async function loadStudioSettings() {
+      try {
+        const { data } = await sb
+          .from("studio_settings")
+          .select("studio_name,whatsapp_e164")
+          .eq("id", "studio-juliene")
+          .maybeSingle();
+        if (data?.whatsapp_e164) {
+          const wa = String(data.whatsapp_e164).replace(/\D+/g, "");
+          if (wa.length >= 12) {
+            document.getElementById("studio-wa-label").textContent =
+              `Stúdio jullyene Nunes • +${wa.slice(0,2)} (${wa.slice(2,4)}) ${wa.slice(4,9)}-${wa.slice(9)}`;
+            document.getElementById("wa-direct-link").href = `https://wa.me/${wa}`;
+          }
+        }
+      } catch (err) {
+        console.warn("Configurações não carregadas:", err);
+      }
+    }
+
+    async function loadServices() {
+      try {
+        const { data, error } = await sb
+          .from("services")
+          .select("*")
+          .eq("active", true)
+          .order("name");
+
+        if (error) {
+          console.error("Erro Supabase services:", error);
+          services = DEFAULT_SERVICES;
+          showBanner("Aviso: usando lista local de serviços. Erro ao ler do banco: " + error.message, "warn");
+        } else if (!data || data.length === 0) {
+          services = DEFAULT_SERVICES;
+          showBanner("Aviso: nenhum serviço ativo encontrado no Supabase — exibindo serviços padrão.", "warn");
+        } else {
+          services = data;
+        }
+      } catch (err) {
+        console.error("Falha de rede ao buscar services:", err);
+        services = DEFAULT_SERVICES;
+        showBanner("Sem conexão com o Supabase no momento — exibindo serviços padrão.", "error");
+      }
+      populateServicesDropdown();
+    }
+
+    async function loadDayAndSlots() {
+      const date = document.getElementById("date-input").value;
+      try {
+        const { data, error } = await sb.rpc("get_busy_slots", { p_date: date });
+        if (error) {
+          console.warn("Erro ao consultar get_busy_slots:", error);
+          busyBookings = [];
+        } else {
+          busyBookings = data || [];
+        }
+      } catch (err) {
+        busyBookings = [];
+      }
+      renderSlots();
+    }
+
+    function renderSlots() {
+      const srv = services.find(s => s.id === document.getElementById("service-select").value);
+      const grid = document.getElementById("slots-grid");
+      const summary = document.getElementById("service-summary");
+      if (!srv) {
+        summary.textContent = "";
+        grid.innerHTML = `<span class="col-span-3 text-xs text-slate-400">Sem serviços</span>`;
+        return;
+      }
+      summary.textContent = `${srv.duration} min (+${srv.buffer} min preparo) • ${fmtMoney(srv.price)}`;
+
+      const slots = [];
+      for (let t = 9 * 60; t <= 18 * 60; t += 30) {
+        const end = t + Number(srv.duration) + Number(srv.buffer || 0);
+        if (end > 19 * 60 + 30) break;
+        const conflict = busyBookings.some(b => {
+          const bStart = toMin(b.booking_time);
+          const bEnd = bStart + Number(b.duration) + Number(b.buffer || 0);
+          return t < bEnd && end > bStart;
+        });
+        if (!conflict) slots.push(fromMin(t));
+      }
+
+      if (!slots.includes(selectedSlot)) selectedSlot = slots[0] || "";
+      grid.innerHTML = slots.length
+        ? slots.map(slot => `<button type="button" onclick="selectSlot('${slot}')" class="py-2 rounded-lg text-xs font-semibold border ${selectedSlot === slot ? "bg-rose-600 text-white border-rose-600" : "bg-slate-50 text-slate-700 border-slate-200"}">${slot}</button>`).join("")
+        : `<p class="col-span-3 text-xs text-rose-600">Sem horários livres.</p>`;
+    }
+
+    function selectSlot(slot) { selectedSlot = slot; renderSlots(); }
+
+    async function submitBooking(e) {
+      e.preventDefault();
+      const srv = services.find(s => s.id === document.getElementById("service-select").value);
+      const booking_date = document.getElementById("date-input").value;
+      if (!srv || !selectedSlot) return toast("Escolha serviço e horário.");
+
+      const btn = document.getElementById("submit-btn");
+      btn.disabled = true;
+      btn.textContent = "Enviando...";
+
+      const row = {
+        id: "b-" + Date.now(),
+        client_name: document.getElementById("client-name").value.trim(),
+        phone: document.getElementById("client-phone").value.trim(),
+        service_id: srv.id,
+        service_name: srv.name,
+        duration: Number(srv.duration),
+        buffer: Number(srv.buffer || 0),
+        price: Number(srv.price),
+        booking_date,
+        booking_time: selectedSlot,
+        notes: document.getElementById("client-notes").value.trim(),
+        deposit_paid: false,
+        status: "solicitado"
+      };
+
+      const { error } = await sb.from("bookings").insert(row);
+      btn.disabled = false;
+      btn.textContent = "Confirmar agendamento";
+
+      if (error) {
+        console.error("Erro ao inserir booking:", error);
+        return toast("Erro ao agendar: " + error.message);
+      }
+
+      const card = document.getElementById("confirmation-card");
+      card.classList.remove("hidden");
+      card.innerHTML = `<strong>Agendamento enviado ao Stúdio jullyene Nunes!</strong><p>${esc(row.service_name)} em ${booking_date.split("-").reverse().join("/")} às ${esc(row.booking_time)} (${fmtMoney(row.price)}).</p>`;
+
+      e.target.reset();
+      document.getElementById("date-input").value = booking_date;
+      await loadDayAndSlots();
+      toast("Confirmado na agenda do estúdio!");
+    }
+
+    (async function init() {
+      document.getElementById("date-input").value = new Date().toISOString().split("T")[0];
+      await loadStudioSettings();
+      await loadServices();
+      await loadDayAndSlots();
+    })();
+  </script>
+</body>
+</html>

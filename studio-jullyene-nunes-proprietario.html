@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stúdio jullyene Nunes — Painel da Proprietária</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body class="bg-rose-50/60 text-slate-900 pb-24">
+  <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-rose-100">
+    <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-rose-600 text-white font-extrabold flex items-center justify-center shrink-0">JN</div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base leading-tight truncate">Stúdio jullyene Nunes</h1>
+          <p id="conn-status" class="text-[11px] text-slate-500 truncate">Aguardando autenticação</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="owner-email-label" class="hidden sm:inline text-xs text-slate-500"></span>
+        <button id="logout-btn" type="button" onclick="signOutOwner()" class="hidden px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition">
+          Sair
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
+    <div id="error-banner" class="hidden rounded-xl px-4 py-3 text-xs font-medium bg-amber-50 border border-amber-200 text-amber-900"></div>
+
+    <!-- Tela de login -->
+    <section id="login-section" class="max-w-md mx-auto bg-white rounded-2xl p-6 border border-rose-100 space-y-4">
+      <div>
+        <h2 class="text-lg font-bold">Área da proprietária</h2>
+        <p class="text-xs text-slate-500">Entre com a conta autorizada para gerenciar marcações, clientes e serviços.</p>
+      </div>
+      <form onsubmit="signInOwner(event)" class="space-y-3">
+        <div>
+          <label for="login-email" class="block text-xs font-semibold text-slate-600 mb-1">E-mail</label>
+          <input id="login-email" type="email" required value="studiojullyene@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label for="login-password" class="block text-xs font-semibold text-slate-600 mb-1">Senha</label>
+          <input id="login-password" type="password" required placeholder="Sua senha" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+        </div>
+        <button id="login-btn" type="submit" class="w-full py-3 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 transition">
+          Entrar no painel
+        </button>
+      </form>
+    </section>
+
+    <!-- Painel autenticado -->
+    <section id="panel-section" class="hidden space-y-5">
+      <!-- Resumo -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-rose-100">
+          <p class="text-xs text-slate-500">Marcações</p>
+          <p id="stat-bookings" class="text-2xl font-extrabold mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-rose-100">
+          <p class="text-xs text-slate-500">Clientes</p>
+          <p id="stat-clients" class="text-2xl font-extrabold mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-rose-100">
+          <p class="text-xs text-slate-500">Serviços ativos</p>
+          <p id="stat-services" class="text-2xl font-extrabold mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-rose-100">
+          <p class="text-xs text-slate-500">Receita prevista</p>
+          <p id="stat-revenue" class="text-xl font-extrabold mt-1 text-emerald-700">R$ 0,00</p>
+        </div>
+      </div>
+
+      <!-- Aba Agenda -->
+      <div id="tab-agenda" class="space-y-4">
+        <form onsubmit="createBooking(event)" class="bg-white rounded-2xl p-5 border border-rose-100 space-y-3">
+          <h2 class="text-base font-bold">Nova marcação</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="b-client" required placeholder="Nome da cliente" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <input id="b-phone" required placeholder="Telefone / WhatsApp" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="b-service" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm"></select>
+            <input id="b-date" type="date" required class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <input id="b-time" type="time" required value="09:00" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+          </div>
+          <input id="b-notes" placeholder="Formato, cor, alergia ou observação" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+              <input id="b-deposit" type="checkbox" class="rounded" />
+              Sinal / Pix pago
+            </label>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 transition">
+              Salvar marcação
+            </button>
+          </div>
+        </form>
+
+        <div class="bg-white rounded-2xl p-5 border border-rose-100 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold">Agenda</h2>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-500">Filtrar dia</span>
+              <input id="filter-date" type="date" onchange="renderBookings()" class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs" />
+              <button type="button" onclick="clearDateFilter()" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Ver todos</button>
+            </div>
+          </div>
+          <div id="bookings-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Aba Clientes -->
+      <div id="tab-clientes" class="hidden bg-white rounded-2xl p-5 border border-rose-100 space-y-3">
+        <h2 class="text-base font-bold">Clientes</h2>
+        <div id="clients-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Aba Serviços -->
+      <div id="tab-servicos" class="hidden space-y-4">
+        <form onsubmit="saveService(event)" class="bg-white rounded-2xl p-5 border border-rose-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 id="srv-form-title" class="text-base font-bold">Adicionar serviço</h2>
+            <button id="srv-cancel-btn" type="button" onclick="resetServiceForm()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800">Cancelar edição</button>
+          </div>
+          <input id="srv-id" type="hidden" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="srv-name" required placeholder="Nome do serviço (ex.: Banho de gel)" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <input id="srv-price" type="number" step="0.01" min="0" required placeholder="Preço (R$)" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <input id="srv-duration" type="number" min="10" required placeholder="Duração (min)" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <input id="srv-buffer" type="number" min="0" required value="15" placeholder="Intervalo (min)" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+          </div>
+          <div class="flex items-center justify-between">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+              <input id="srv-active" type="checkbox" checked class="rounded" />
+              Ativo na página da cliente
+            </label>
+            <button id="srv-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 transition">
+              Guardar serviço
+            </button>
+          </div>
+        </form>
+
+        <div class="bg-white rounded-2xl p-5 border border-rose-100 space-y-3">
+          <h2 class="text-base font-bold">Serviços cadastrados</h2>
+          <div id="services-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barra inferior -->
+  <nav id="bottom-nav" class="hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-rose-100">
+    <div class="max-w-4xl mx-auto grid grid-cols-3">
+      <button type="button" data-tab="agenda" onclick="switchTab('agenda')" class="py-3 text-xs font-bold text-rose-600 border-t-2 border-rose-600">Agenda</button>
+      <button type="button" data-tab="clientes" onclick="switchTab('clientes')" class="py-3 text-xs font-semibold text-slate-500 border-t-2 border-transparent">Clientes</button>
+      <button type="button" data-tab="servicos" onclick="switchTab('servicos')" class="py-3 text-xs font-semibold text-slate-500 border-t-2 border-transparent">Serviços</button>
+    </div>
+  </nav>
+
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 hidden px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg z-50"></div>
+
+  <script>
+    const SUPABASE_URL = "https://kmflbnzqpnccxcrqbntv.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_prtGEqDUrnBD5_Bm1epkzQ_fa-DTx1G";
+    const STUDIO_ID = "studio-juliene";
+    const OWNER_UID = "9da4499d-654b-4246-ae2d-470f3fac740a";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let bookings = [];
+    let services = [];
+    let realtimeChannel = null;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("error-banner");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function clearError() {
+      const el = document.getElementById("error-banner");
+      el.textContent = "";
+      el.classList.add("hidden");
+    }
+
+    function fmtMoney(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    function cleanPhone(p) {
+      const digits = String(p || "").replace(/\D+/g, "");
+      if (!digits) return "";
+      return digits.startsWith("55") ? digits : "55" + digits;
+    }
+
+    function switchTab(tab) {
+      ["agenda", "clientes", "servicos"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+        const btn = document.querySelector(`[data-tab="${t}"]`);
+        if (t === tab) {
+          btn.className = "py-3 text-xs font-bold text-rose-600 border-t-2 border-rose-600";
+        } else {
+          btn.className = "py-3 text-xs font-semibold text-slate-500 border-t-2 border-transparent";
+        }
+      });
+    }
+
+    async function signInOwner(e) {
+      e.preventDefault();
+      clearError();
+      const btn = document.getElementById("login-btn");
+      btn.disabled = true;
+      btn.textContent = "Entrando...";
+      const email = document.getElementById("login-email").value.trim();
+      const password = document.getElementById("login-password").value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      btn.disabled = false;
+      btn.textContent = "Entrar no painel";
+      if (error) {
+        showError("Falha no login: " + error.message);
+      }
+    }
+
+    async function signOutOwner() {
+      if (realtimeChannel) {
+        await sb.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      await sb.auth.signOut();
+    }
+
+    async function loadAllData() {
+      clearError();
+      const [srvRes, bkRes] = await Promise.all([
+        sb.from("services").select("*").order("name"),
+        sb.from("bookings").select("*").order("booking_date", { ascending: true }).order("booking_time", { ascending: true })
+      ]);
+
+      if (srvRes.error) {
+        showError(`Erro ao ler do Supabase — Serviços: ${srvRes.error.message}. Confirme se owner_user_id = '${OWNER_UID}'.`);
+      } else {
+        services = srvRes.data || [];
+      }
+
+      if (bkRes.error) {
+        showError(`Erro ao ler do Supabase — Marcações: ${bkRes.error.message}. Confirme se owner_user_id = '${OWNER_UID}'.`);
+      } else {
+        bookings = bkRes.data || [];
+      }
+
+      populateServiceSelect();
+      renderStats();
+      renderBookings();
+      renderClients();
+      renderServices();
+    }
+
+    function populateServiceSelect() {
+      const sel = document.getElementById("b-service");
+      sel.innerHTML = services.length
+        ? services.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${fmtMoney(s.price)})</option>`).join("")
+        : `<option value="">Cadastre um serviço na aba Serviços</option>`;
+    }
+
+    function renderStats() {
+      document.getElementById("stat-bookings").textContent = bookings.length;
+      const uniquePhones = new Set(bookings.map(b => cleanPhone(b.phone) || b.client_name));
+      document.getElementById("stat-clients").textContent = uniquePhones.size;
+      document.getElementById("stat-services").textContent = services.filter(s => s.active).length;
+      const revenue = bookings
+        .filter(b => b.status !== "cancelado")
+        .reduce((acc, b) => acc + Number(b.price || 0), 0);
+      document.getElementById("stat-revenue").textContent = fmtMoney(revenue);
+    }
+
+    function clearDateFilter() {
+      document.getElementById("filter-date").value = "";
+      renderBookings();
+    }
+
+    function renderBookings() {
+      const filterDate = document.getElementById("filter-date").value;
+      const list = filterDate ? bookings.filter(b => b.booking_date === filterDate) : bookings;
+      const container = document.getElementById("bookings-list");
+
+      if (!list.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400">Nenhuma marcação encontrada.</p>`;
+        return;
+      }
+
+      container.innerHTML = list.map(b => {
+        const wa = cleanPhone(b.phone);
+        const dateBr = String(b.booking_date || "").split("-").reverse().join("/");
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="space-y-0.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-sm">${esc(b.client_name)}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-rose-100 text-rose-700">${esc(b.status || "solicitado")}</span>
+                ${b.deposit_paid ? `<span class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-700">Pix pago</span>` : ""}
+              </div>
+              <p class="text-xs text-slate-600">${esc(b.service_name)} • ${dateBr} às ${esc(b.booking_time)} • ${fmtMoney(b.price)}</p>
+              <p class="text-xs text-slate-500">${esc(b.phone)}${b.notes ? " • " + esc(b.notes) : ""}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">WhatsApp</a>` : ""}
+              <button type="button" onclick="updateBookingStatus('${esc(b.id)}', 'confirmado')" class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold">Confirmar</button>
+              <button type="button" onclick="toggleDeposit('${esc(b.id)}', ${!b.deposit_paid})" class="px-2.5 py-1.5 rounded-lg bg-slate-200 text-slate-800 text-xs font-semibold">Sinal</button>
+              <button type="button" onclick="deleteBooking('${esc(b.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-semibold">Excluir</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderClients() {
+      const map = new Map();
+      bookings.forEach(b => {
+        const key = cleanPhone(b.phone) || b.client_name;
+        const cur = map.get(key) || { name: b.client_name, phone: b.phone, count: 0, total: 0 };
+        cur.count += 1;
+        cur.total += Number(b.price || 0);
+        map.set(key, cur);
+      });
+      const arr = Array.from(map.values());
+      const container = document.getElementById("clients-list");
+      container.innerHTML = arr.length
+        ? arr.map(c => `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+              <div>
+                <p class="font-bold text-sm">${esc(c.name)}</p>
+                <p class="text-xs text-slate-500">${esc(c.phone)} • ${c.count} marcação(ões)</p>
+              </div>
+              <span class="text-sm font-bold text-emerald-700">${fmtMoney(c.total)}</span>
+            </div>
+          `).join("")
+        : `<p class="text-xs text-slate-400">Nenhuma cliente cadastrada ainda.</p>`;
+    }
+
+    function renderServices() {
+      const container = document.getElementById("services-list");
+      container.innerHTML = services.length
+        ? services.map(s => `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-sm">${esc(s.name)}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold ${s.active ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}">${s.active ? "Ativo" : "Pausado"}</span>
+                </div>
+                <p class="text-xs text-slate-500">${s.duration} min (+${s.buffer || 0} min intervalo) • ${fmtMoney(s.price)}</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="editService('${esc(s.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-800 text-xs font-semibold">Editar</button>
+                <button type="button" onclick="deleteService('${esc(s.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-semibold">Excluir</button>
+              </div>
+            </div>
+          `).join("")
+        : `<p class="text-xs text-slate-400">Nenhum serviço cadastrado.</p>`;
+    }
+
+    async function createBooking(e) {
+      e.preventDefault();
+      const srv = services.find(s => s.id === document.getElementById("b-service").value);
+      if (!srv) return toast("Cadastre um serviço primeiro.");
+
+      const row = {
+        id: "b-" + Date.now(),
+        client_name: document.getElementById("b-client").value.trim(),
+        phone: document.getElementById("b-phone").value.trim(),
+        service_id: srv.id,
+        service_name: srv.name,
+        duration: Number(srv.duration),
+        buffer: Number(srv.buffer || 0),
+        price: Number(srv.price),
+        booking_date: document.getElementById("b-date").value,
+        booking_time: document.getElementById("b-time").value,
+        notes: document.getElementById("b-notes").value.trim(),
+        deposit_paid: document.getElementById("b-deposit").checked,
+        status: "confirmado"
+      };
+
+      const { error } = await sb.from("bookings").insert(row);
+      if (error) return toast("Erro ao salvar: " + error.message);
+      e.target.reset();
+      document.getElementById("b-date").value = new Date().toISOString().split("T")[0];
+      toast("Marcação salva!");
+      await loadAllData();
+    }
+
+    async function updateBookingStatus(id, status) {
+      const { error } = await sb.from("bookings").update({ status }).eq("id", id);
+      if (error) return toast("Erro: " + error.message);
+      toast("Status atualizado.");
+      await loadAllData();
+    }
+
+    async function toggleDeposit(id, deposit_paid) {
+      const { error } = await sb.from("bookings").update({ deposit_paid }).eq("id", id);
+      if (error) return toast("Erro: " + error.message);
+      toast(deposit_paid ? "Sinal marcado como pago." : "Sinal desmarcado.");
+      await loadAllData();
+    }
+
+    async function deleteBooking(id) {
+      const { error } = await sb.from("bookings").delete().eq("id", id);
+      if (error) return toast("Erro ao excluir: " + error.message);
+      toast("Marcação excluída.");
+      await loadAllData();
+    }
+
+    function editService(id) {
+      const s = services.find(item => item.id === id);
+      if (!s) return;
+      document.getElementById("srv-id").value = s.id;
+      document.getElementById("srv-name").value = s.name;
+      document.getElementById("srv-price").value = s.price;
+      document.getElementById("srv-duration").value = s.duration;
+      document.getElementById("srv-buffer").value = s.buffer || 0;
+      document.getElementById("srv-active").checked = Boolean(s.active);
+      document.getElementById("srv-form-title").textContent = "Editar serviço";
+      document.getElementById("srv-submit-btn").textContent = "Salvar alterações";
+      document.getElementById("srv-cancel-btn").classList.remove("hidden");
+    }
+
+    function resetServiceForm() {
+      document.getElementById("srv-id").value = "";
+      document.getElementById("srv-name").value = "";
+      document.getElementById("srv-price").value = "";
+      document.getElementById("srv-duration").value = "";
+      document.getElementById("srv-buffer").value = "15";
+      document.getElementById("srv-active").checked = true;
+      document.getElementById("srv-form-title").textContent = "Adicionar serviço";
+      document.getElementById("srv-submit-btn").textContent = "Guardar serviço";
+      document.getElementById("srv-cancel-btn").classList.add("hidden");
+    }
+
+    async function saveService(e) {
+      e.preventDefault();
+      const existingId = document.getElementById("srv-id").value;
+      const payload = {
+        name: document.getElementById("srv-name").value.trim(),
+        price: Number(document.getElementById("srv-price").value),
+        duration: Number(document.getElementById("srv-duration").value),
+        buffer: Number(document.getElementById("srv-buffer").value || 0),
+        active: document.getElementById("srv-active").checked
+      };
+
+      const res = existingId
+        ? await sb.from("services").update(payload).eq("id", existingId)
+        : await sb.from("services").insert({ id: "s-" + Date.now(), ...payload });
+
+      if (res.error) return toast("Erro ao salvar serviço: " + res.error.message);
+      resetServiceForm();
+      toast("Serviço guardado!");
+      await loadAllData();
+    }
+
+    async function deleteService(id) {
+      const { error } = await sb.from("services").delete().eq("id", id);
+      if (error) return toast("Erro ao excluir serviço: " + error.message);
+      toast("Serviço excluído.");
+      await loadAllData();
+    }
+
+    function subscribeRealtime() {
+      if (realtimeChannel) return;
+      realtimeChannel = sb
+        .channel("studio-owner-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "bookings" }, () => loadAllData())
+        .on("postgres_changes", { event: "*", schema: "public", table: "services" }, () => loadAllData())
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            document.getElementById("conn-status").textContent = "Conectado • Tempo real ativo";
+          }
+        });
+    }
+
+    async function handleSession(session) {
+      const loggedIn = Boolean(session?.user);
+      document.getElementById("login-section").classList.toggle("hidden", loggedIn);
+      document.getElementById("panel-section").classList.toggle("hidden", !loggedIn);
+      document.getElementById("bottom-nav").classList.toggle("hidden", !loggedIn);
+      document.getElementById("logout-btn").classList.toggle("hidden", !loggedIn);
+
+      if (!loggedIn) {
+        document.getElementById("owner-email-label").textContent = "";
+        document.getElementById("conn-status").textContent = "Aguardando autenticação";
+        return;
+      }
+
+      document.getElementById("owner-email-label").textContent = session.user.email || "";
+      document.getElementById("conn-status").textContent = "Conectando...";
+      document.getElementById("b-date").value = new Date().toISOString().split("T")[0];
+      await loadAllData();
+      subscribeRealtime();
+    }
+
+    (async function init() {
+      const { data } = await sb.auth.getSession();
+      await handleSession(data.session);
+      sb.auth.onAuthStateChange((_event, session) => {
+        handleSession(session);
+      });
+    })();
+  </script>
+</body>
+</html>
